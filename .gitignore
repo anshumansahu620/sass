@@ -55,6 +55,12 @@ build/
 htmlcov/
 .pytest_cache/
 
+test.py
+*test.py
+tests.py
+*tests.py
+test_live_api.py
+*test_live_api.py
 
 migrations/
 

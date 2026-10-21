@@ -423,3 +423,74 @@ def add_member_group(request, params, username):
 
 
 
+
+
+@api_view(["DELETE"])
+@permission_classes([IsAuthenticated])
+@parser_classes([JSONParser, FormParser, MultiPartParser])
+def remove_group_member(request, params, username):
+    # Find the target user
+    new_user = User.objects.filter(username=username).first()
+
+    if not new_user:
+        return Response(
+            {"error": "User not found"},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    new_app_user = get_or_create_app_user(new_user)
+
+    # Find the group by its ID
+    group = Group.objects.filter(id=params).first()
+
+    if not group:
+        return Response(
+            {"error": "Group not found"},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    request_app_user = get_or_create_app_user(request.user)
+
+    # Check admin permissions
+    is_admin = (
+        GroupMember.objects.filter(
+            group=group,
+            user=request_app_user,
+            role=GroupMember.Role.ADMIN,
+        ).exists()
+        or group.group_admin == request_app_user
+        or group.organisation.owner == request_app_user
+    )
+
+    if not is_admin:
+        return Response(
+            {"detail": "You do not have permission to remove members from this group."},
+            status=status.HTTP_403_FORBIDDEN,
+        )
+
+    # Find the target membership
+    group_member = GroupMember.objects.filter(
+        group=group,
+        user=new_app_user,
+    )
+
+    if not group_member.exists():
+        return Response(
+            {"detail": "User is not a member of this group."},
+            status=status.HTTP_404_NOT_FOUND,
+        )
+
+    group_member.delete()
+
+    return Response(
+        {
+            "detail": (
+                f"User {username} has been removed "
+                f"from {group.group_name}."
+            )
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+

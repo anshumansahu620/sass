@@ -13,6 +13,7 @@ urlpatterns = [
     path('group-details/<str:params>/', views.group_details, name='group-details-direct'),
     path('show-members/<str:params>/', views.show_members, name='show-members-direct'),
     path('<str:params>/add-member/<str:username>/', views.add_member_group, name='add-member-group'),
+    path('<str:params>/remove-member/<str:username>/', views.remove_group_member, name='remove-group-member'),
     path('<str:params>/members/', views.show_members, name='show-members'),
     path('<str:params>/', views.group_details, name='group-details'),
 ]
