@@ -1,0 +1,1511 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Synapse — Real-Time Enterprise Chat</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #090d16;
+      --bg-surface: #0f172a;
+      --bg-card: rgba(18, 26, 47, 0.75);
+      --bg-card-hover: rgba(28, 38, 68, 0.85);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-focus: rgba(99, 102, 241, 0.5);
+      
+      --accent: #6366f1;
+      --accent-hover: #4f46e5;
+      --accent-glow: rgba(99, 102, 241, 0.25);
+      --accent-gradient: linear-gradient(135deg, #6366f1 0%, #8b5cf6 50%, #ec4899 100%);
+      
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --text-dim: #64748b;
+      
+      --success: #10b981;
+      --success-bg: rgba(16, 185, 129, 0.12);
+      --danger: #f43f5e;
+      --danger-bg: rgba(244, 63, 94, 0.15);
+      --warning: #f59e0b;
+      --warning-bg: rgba(245, 158, 11, 0.12);
+      
+      --font: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; overflow: hidden; background: var(--bg); color: var(--text); font-family: var(--font); }
+    
+    /* Layout */
+    .app-container {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      background: radial-gradient(circle at 10% 20%, rgba(99, 102, 241, 0.07) 0%, transparent 40%),
+                  radial-gradient(circle at 90% 80%, rgba(236, 72, 153, 0.05) 0%, transparent 40%),
+                  var(--bg);
+    }
+
+    /* Top Navbar */
+    .navbar {
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.85);
+      backdrop-filter: blur(12px);
+      z-index: 20;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-weight: 800;
+      font-size: 19px;
+      letter-spacing: -0.5px;
+    }
+
+    .brand-logo {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      background: var(--accent-gradient);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 0 20px var(--accent-glow);
+    }
+
+    .brand-logo svg { width: 20px; height: 20px; fill: white; }
+    .brand-title span { color: var(--text-muted); font-weight: 500; font-size: 14px; margin-left: 6px; }
+
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .status-badge {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--danger);
+      transition: background 0.3s ease;
+    }
+
+    .status-dot.active {
+      background: var(--success);
+      box-shadow: 0 0 10px var(--success);
+    }
+
+    .user-pill {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 5px 12px 5px 6px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      border-radius: 30px;
+      font-size: 13px;
+    }
+
+    .user-avatar {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #4f46e5, #06b6d4);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-weight: 700;
+      font-size: 12px;
+      color: white;
+    }
+
+    .token-timer {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--warning);
+      background: var(--warning-bg);
+      padding: 2px 7px;
+      border-radius: 10px;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .btn-secondary {
+      padding: 6px 12px;
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .btn-secondary:hover {
+      background: rgba(255, 255, 255, 0.12);
+      border-color: rgba(255, 255, 255, 0.2);
+    }
+
+    /* Main Workspace */
+    .main-workspace {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      flex: 1;
+      height: calc(100vh - 64px);
+      overflow: hidden;
+    }
+
+    /* Left Sidebar */
+    .sidebar {
+      border-right: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.5);
+      backdrop-filter: blur(10px);
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+    }
+
+    .sidebar-section {
+      padding: 18px 20px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .section-title {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--text-dim);
+      margin-bottom: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* Join Box */
+    .join-input-group {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .join-input-group input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.25);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 8px 12px;
+      color: var(--text);
+      font-size: 13px;
+      font-family: var(--font-mono);
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    .join-input-group input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-glow);
+    }
+
+    .btn-primary {
+      padding: 8px 16px;
+      border-radius: 8px;
+      background: var(--accent);
+      border: none;
+      color: white;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-primary:hover {
+      background: var(--accent-hover);
+      box-shadow: 0 0 15px var(--accent-glow);
+    }
+
+    .btn-primary:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    /* Channel / Group Cards */
+    .room-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .room-card {
+      padding: 12px 14px;
+      border-radius: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      transition: all 0.2s;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .room-card:hover {
+      background: var(--bg-card-hover);
+      border-color: rgba(255, 255, 255, 0.15);
+      transform: translateY(-1px);
+    }
+
+    .room-card.active {
+      background: rgba(99, 102, 241, 0.12);
+      border-color: var(--accent);
+      box-shadow: 0 0 16px var(--accent-glow);
+    }
+
+    .room-card-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .room-name {
+      font-weight: 700;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .room-auth-tag {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 12px;
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+    }
+
+    .tag-authorized {
+      background: var(--success-bg);
+      color: var(--success);
+      border: 1px solid rgba(16, 185, 129, 0.3);
+    }
+
+    .tag-unauthorized {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+    }
+
+    .room-id-code {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--text-dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Simulation Control Panel */
+    .sim-panel {
+      margin-top: auto;
+      background: rgba(10, 15, 30, 0.6);
+      border-top: 1px solid var(--border);
+      padding: 16px 20px;
+    }
+
+    .sim-btn-group {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-sim {
+      padding: 8px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-align: left;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transition: all 0.2s;
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--text-muted);
+    }
+
+    .btn-sim:hover {
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+    }
+
+    .btn-sim.danger:hover {
+      background: var(--danger-bg);
+      color: var(--danger);
+      border-color: var(--danger);
+    }
+
+    .btn-sim.success:hover {
+      background: var(--success-bg);
+      color: var(--success);
+      border-color: var(--success);
+    }
+
+    /* Chat Pane */
+    .chat-pane {
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: rgba(11, 15, 25, 0.4);
+      position: relative;
+    }
+
+    .chat-header {
+      height: 64px;
+      padding: 0 24px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: rgba(15, 23, 42, 0.4);
+      backdrop-filter: blur(8px);
+    }
+
+    .chat-header-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .chat-header-title {
+      font-size: 16px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .redis-sec-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--success);
+      background: var(--success-bg);
+      padding: 2px 8px;
+      border-radius: 20px;
+      border: 1px solid rgba(16, 185, 129, 0.25);
+    }
+
+    .chat-messages {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Message Bubbles */
+    .msg-wrapper {
+      display: flex;
+      flex-direction: column;
+      max-width: 65%;
+      gap: 4px;
+    }
+
+    .msg-wrapper.mine {
+      align-self: flex-end;
+      align-items: flex-end;
+    }
+
+    .msg-wrapper.other {
+      align-self: flex-start;
+      align-items: flex-start;
+    }
+
+    .msg-meta {
+      font-size: 11px;
+      color: var(--text-dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 0 4px;
+    }
+
+    .msg-meta .user-tag {
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .msg-meta .user-id-chip {
+      font-family: var(--font-mono);
+      font-size: 10px;
+      background: rgba(255, 255, 255, 0.06);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .msg-bubble {
+      padding: 12px 16px;
+      border-radius: 18px;
+      font-size: 14px;
+      line-height: 1.5;
+      word-break: break-word;
+      position: relative;
+    }
+
+    .msg-wrapper.mine .msg-bubble {
+      background: linear-gradient(135deg, #6366f1 0%, #7c3aed 100%);
+      color: white;
+      border-bottom-right-radius: 4px;
+      box-shadow: 0 4px 14px var(--accent-glow);
+    }
+
+    .msg-wrapper.other .msg-bubble {
+      background: rgba(30, 41, 59, 0.8);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    .system-banner {
+      align-self: center;
+      margin: 10px 0;
+      padding: 6px 16px;
+      border-radius: 20px;
+      font-size: 12px;
+      color: var(--text-dim);
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    /* Alerts and Toasts */
+    .alert-banner {
+      position: absolute;
+      top: 74px;
+      left: 24px;
+      right: 24px;
+      padding: 14px 18px;
+      border-radius: 12px;
+      display: none;
+      align-items: center;
+      justify-content: space-between;
+      animation: slideDown 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+      z-index: 30;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    @keyframes slideDown {
+      from { transform: translateY(-20px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+
+    .alert-banner.danger {
+      display: flex;
+      background: rgba(244, 63, 94, 0.95);
+      color: white;
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .alert-banner.warning {
+      display: flex;
+      background: rgba(245, 158, 11, 0.95);
+      color: #1e1b4b;
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.2);
+    }
+
+    .alert-content {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      font-size: 13px;
+      font-weight: 600;
+    }
+
+    .alert-content svg { width: 22px; height: 22px; flex-shrink: 0; }
+
+    /* Composer */
+    .chat-composer {
+      padding: 16px 24px;
+      border-top: 1px solid var(--border);
+      background: rgba(15, 23, 42, 0.6);
+      backdrop-filter: blur(10px);
+      display: flex;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .composer-input {
+      flex: 1;
+      padding: 14px 20px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--border);
+      border-radius: 28px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: all 0.2s;
+    }
+
+    .composer-input:focus {
+      border-color: var(--accent);
+      background: rgba(0, 0, 0, 0.45);
+      box-shadow: 0 0 0 3px var(--accent-glow);
+    }
+
+    .composer-input:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+
+    .btn-send {
+      width: 48px;
+      height: 48px;
+      border-radius: 50%;
+      background: var(--accent);
+      border: none;
+      color: white;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      flex-shrink: 0;
+    }
+
+    .btn-send:hover {
+      background: var(--accent-hover);
+      box-shadow: 0 0 20px var(--accent-glow);
+      transform: scale(1.05);
+    }
+
+    .btn-send:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+      transform: none;
+      box-shadow: none;
+    }
+
+    /* Modal */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.8);
+      backdrop-filter: blur(12px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 20px;
+    }
+
+    .auth-card {
+      width: 100%;
+      max-width: 460px;
+      background: rgba(22, 30, 52, 0.85);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 20px;
+      padding: 32px;
+      box-shadow: 0 25px 60px rgba(0, 0, 0, 0.6);
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    .auth-header {
+      text-align: center;
+    }
+
+    .auth-header h2 {
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: -0.5px;
+      margin-bottom: 6px;
+    }
+
+    .auth-header p {
+      font-size: 13px;
+      color: var(--text-muted);
+    }
+
+    .quick-users-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      color: var(--text-dim);
+      margin-bottom: 8px;
+    }
+
+    .quick-user-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+
+    .btn-quick-user {
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      transition: all 0.2s;
+    }
+
+    .btn-quick-user:hover {
+      background: rgba(99, 102, 241, 0.15);
+      border-color: var(--accent);
+    }
+
+    .btn-quick-user small {
+      font-size: 10px;
+      color: var(--text-dim);
+    }
+
+    .form-group {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .form-group label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-muted);
+    }
+
+    .form-group input {
+      padding: 11px 14px;
+      background: rgba(0, 0, 0, 0.35);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      color: var(--text);
+      font-size: 14px;
+      outline: none;
+      transition: border 0.2s;
+    }
+
+    .form-group input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px var(--accent-glow);
+    }
+
+    .auth-error {
+      padding: 10px 14px;
+      border-radius: 8px;
+      background: var(--danger-bg);
+      border: 1px solid rgba(244, 63, 94, 0.3);
+      color: var(--danger);
+      font-size: 12px;
+      font-weight: 600;
+      display: none;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      max-width: 320px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 12px;
+      color: var(--text-muted);
+    }
+
+    .empty-state-icon {
+      width: 56px;
+      height: 56px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.04);
+      border: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent);
+    }
+
+    /* Scrollbars */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.1); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.2); }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <!-- Navbar -->
+    <header class="navbar">
+      <div class="brand">
+        <div class="brand-logo">
+          <svg viewBox="0 0 24 24"><path d="M12 2C6.477 2 2 6.477 2 12c0 1.821.487 3.53 1.338 5L2.1 21.9l4.9-1.238C8.47 21.513 10.179 22 12 22c5.523 0 10-4.477 10-10S17.523 2 12 2zm1 14h-2v-2h2v2zm0-4h-2V7h2v5z"/></svg>
+        </div>
+        <div class="brand-title">Synapse Chat<span>Redis Auth v2</span></div>
+      </div>
+
+      <div class="nav-actions">
+        <!-- Socket Status -->
+        <div class="status-badge" id="socketStatusBadge">
+          <span class="status-dot" id="socketDot"></span>
+          <span id="socketStatusText">Disconnected</span>
+        </div>
+
+        <!-- Authenticated User Capsule -->
+        <div class="user-pill" id="userPill" style="display: none;">
+          <div class="user-avatar" id="userAvatar">U</div>
+          <div>
+            <div style="font-weight: 700; line-height: 1.2;" id="userPillName">user</div>
+            <div style="font-size: 11px; color: var(--text-dim);" id="userPillId">Django ID: #--</div>
+          </div>
+          <div class="token-timer" id="tokenTimer">⏱ <span id="timerVal">--:--</span></div>
+          <button class="btn-secondary" id="btnLogout" style="padding: 4px 8px; margin-left: 4px;">Logout</button>
+        </div>
+
+        <button class="btn-primary" id="btnOpenAuth" style="padding: 6px 14px; font-size: 12px;">Sign In</button>
+      </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="main-workspace">
+      <!-- Sidebar -->
+      <aside class="sidebar">
+        <!-- Custom Room Join -->
+        <div class="sidebar-section">
+          <div class="section-title">Join by Group UUID</div>
+          <form id="joinCustomForm" class="join-input-group">
+            <input type="text" id="customRoomInput" placeholder="Enter group UUID..." autocomplete="off">
+            <button type="submit" class="btn-primary" id="btnCustomJoin">Join</button>
+          </form>
+        </div>
+
+        <!-- Known Django Groups List -->
+        <div class="sidebar-section" style="flex: 1;">
+          <div class="section-title">
+            <span>Enterprise Groups</span>
+            <button class="btn-secondary" id="btnRefreshGroups" style="padding: 2px 8px; font-size: 10px;">Refresh</button>
+          </div>
+          <div class="room-list" id="roomList">
+            <!-- Dynamic room cards -->
+          </div>
+        </div>
+
+        <!-- Simulation Tools -->
+        <div class="sim-panel">
+          <div class="section-title" style="margin-bottom: 8px;">
+            <span>Revocation & Auth Simulator</span>
+          </div>
+          <div class="sim-btn-group">
+            <button class="btn-sim danger" id="btnSimKickJane">
+              <span>⛔ Kick jane_doe from Backend</span>
+              <small>DELETE + SREM</small>
+            </button>
+            <button class="btn-sim success" id="btnSimAddJane">
+              <span>➕ Add jane_doe to Backend</span>
+              <small>POST + SADD</small>
+            </button>
+            <button class="btn-sim" id="btnInspectRedis">
+              <span>🔍 Inspect Redis SET Members</span>
+              <small>redis-cli</small>
+            </button>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Chat Pane -->
+      <section class="chat-pane">
+        <!-- Revocation / Expired Alert Toast -->
+        <div class="alert-banner danger" id="revocationAlert">
+          <div class="alert-content">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v5z"/></svg>
+            <div id="revocationAlertText">Membership Revoked! You were removed from this room by an administrator. Socket delivery prevented.</div>
+          </div>
+          <button class="btn-secondary" id="btnCloseAlert" style="background: rgba(0,0,0,0.2);">Dismiss</button>
+        </div>
+
+        <div class="alert-banner warning" id="tokenAlert">
+          <div class="alert-content">
+            <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v5z"/></svg>
+            <div id="tokenAlertText">Session token expired. Refreshing token & reconnecting...</div>
+          </div>
+          <button class="btn-secondary" id="btnRenewToken" style="background: rgba(0,0,0,0.2);">Renew Now</button>
+        </div>
+
+        <!-- Chat Header -->
+        <div class="chat-header">
+          <div class="chat-header-info">
+            <div class="chat-header-title" id="chatTitle">
+              <span>No room selected</span>
+            </div>
+            <div style="font-size: 12px; color: var(--text-dim);" id="chatSubtitle">Select or join an authorized room to start messaging</div>
+          </div>
+          <div id="chatHeaderActions" style="display: none;">
+            <button class="btn-secondary" id="btnLeaveRoom">Leave Room</button>
+          </div>
+        </div>
+
+        <!-- Chat Messages -->
+        <div class="chat-messages" id="messagesContainer">
+          <div class="empty-state" id="emptyState">
+            <div class="empty-state-icon">
+              <svg width="24" height="24" fill="currentColor" viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm0 14H6l-2 2V4h16v12z"/></svg>
+            </div>
+            <h4 style="color: var(--text);">Ready to Chat</h4>
+            <p style="font-size: 13px;">Authenticate and join a room. Redis guarantees only authorized group members can enter and communicate.</p>
+          </div>
+        </div>
+
+        <!-- Composer -->
+        <form id="composerForm" class="chat-composer">
+          <input type="text" id="messageInput" class="composer-input" placeholder="Join an authorized room to chat..." autocomplete="off" disabled>
+          <button type="submit" id="btnSend" class="btn-send" disabled>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z"/></svg>
+          </button>
+        </form>
+      </section>
+    </main>
+  </div>
+
+  <!-- Authentication Modal -->
+  <div class="modal-overlay" id="authModal" style="display: none;">
+    <div class="auth-card">
+      <div class="auth-header">
+        <h2>Authenticate with Django</h2>
+        <p>Log in with Django credentials to acquire a SimpleJWT access token with your auth.User.id claim.</p>
+      </div>
+
+      <div>
+        <div class="quick-users-label">1-Click Test Login Accounts:</div>
+        <div class="quick-user-grid">
+          <button type="button" class="btn-quick-user" data-user="chunaid khan" data-pass="TestPass123!">
+            <span>👑 chunaid khan</span>
+            <small>Admin (User ID: 6)</small>
+          </button>
+          <button type="button" class="btn-quick-user" data-user="jane_doe" data-pass="TestPass123!">
+            <span>👩 jane_doe</span>
+            <small>Member (User ID: 5)</small>
+          </button>
+          <button type="button" class="btn-quick-user" data-user="root" data-pass="TestPass123!">
+            <span>⚡ root</span>
+            <small>Superuser (User ID: 1)</small>
+          </button>
+          <button type="button" class="btn-quick-user" data-user="tester1_1792565316" data-pass="TestPass123!">
+            <span>👨 tester1</span>
+            <small>Cloud Admin (User ID: 7)</small>
+          </button>
+        </div>
+      </div>
+
+      <form id="loginForm" style="display: flex; flex-direction: column; gap: 14px;">
+        <div class="form-group">
+          <label for="usernameInput">Username</label>
+          <input type="text" id="usernameInput" placeholder="e.g. chunaid khan" required autocomplete="username">
+        </div>
+        <div class="form-group">
+          <label for="passwordInput">Password</label>
+          <input type="password" id="passwordInput" placeholder="Password..." required autocomplete="current-password">
+        </div>
+        <div class="auth-error" id="authError"></div>
+        <button type="submit" class="btn-primary" id="btnLoginSubmit" style="justify-content: center; padding: 12px;">Sign In & Connect</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Socket.IO Client Script -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    // State
+    let socket = null;
+    let currentUser = null; // { username, user_id, access, refresh, exp }
+    let currentRoom = null;
+    let tokenExpiryInterval = null;
+
+    // Pre-known groups in Django database
+    const KNOWN_GROUPS = [
+      { id: '9005718a-0827-4bd7-82ba-51b5de8e4901', name: 'Backend Engineering', desc: 'Core architecture & Redis engine' },
+      { id: '40e10b9e-a4c1-48b4-b752-33dc299b0ff6', name: 'Cloud Architecture', desc: 'Infrastructure & deployment' },
+      { id: '2ff1330c-3488-4896-bc7d-3d7f84270f03', name: 'Data Analytics', desc: 'Metrics & pipelines' }
+    ];
+
+    // DOM Elements
+    const authModal = document.getElementById('authModal');
+    const loginForm = document.getElementById('loginForm');
+    const authError = document.getElementById('authError');
+    const usernameInput = document.getElementById('usernameInput');
+    const passwordInput = document.getElementById('passwordInput');
+    const btnOpenAuth = document.getElementById('btnOpenAuth');
+    const btnLogout = document.getElementById('btnLogout');
+    const userPill = document.getElementById('userPill');
+    const userPillName = document.getElementById('userPillName');
+    const userPillId = document.getElementById('userPillId');
+    const userAvatar = document.getElementById('userAvatar');
+    const timerVal = document.getElementById('timerVal');
+
+    const socketDot = document.getElementById('socketDot');
+    const socketStatusText = document.getElementById('socketStatusText');
+
+    const roomListEl = document.getElementById('roomList');
+    const joinCustomForm = document.getElementById('joinCustomForm');
+    const customRoomInput = document.getElementById('customRoomInput');
+
+    const chatTitle = document.getElementById('chatTitle');
+    const chatSubtitle = document.getElementById('chatSubtitle');
+    const chatHeaderActions = document.getElementById('chatHeaderActions');
+    const btnLeaveRoom = document.getElementById('btnLeaveRoom');
+    const messagesContainer = document.getElementById('messagesContainer');
+    const emptyState = document.getElementById('emptyState');
+    const composerForm = document.getElementById('composerForm');
+    const messageInput = document.getElementById('messageInput');
+    const btnSend = document.getElementById('btnSend');
+
+    const revocationAlert = document.getElementById('revocationAlert');
+    const revocationAlertText = document.getElementById('revocationAlertText');
+    const btnCloseAlert = document.getElementById('btnCloseAlert');
+    const tokenAlert = document.getElementById('tokenAlert');
+    const btnRenewToken = document.getElementById('btnRenewToken');
+
+    const btnSimKickJane = document.getElementById('btnSimKickJane');
+    const btnSimAddJane = document.getElementById('btnSimAddJane');
+    const btnInspectRedis = document.getElementById('btnInspectRedis');
+    const btnRefreshGroups = document.getElementById('btnRefreshGroups');
+
+    // Initialize from LocalStorage
+    function init() {
+      const savedUser = localStorage.getItem('synapse_user');
+      if (savedUser) {
+        try {
+          currentUser = JSON.parse(savedUser);
+          updateUserUI();
+          connectSocket(currentUser.access);
+        } catch (e) {
+          localStorage.removeItem('synapse_user');
+          openAuthModal();
+        }
+      } else {
+        openAuthModal();
+      }
+      renderGroupsList();
+    }
+
+    // Auth Modal handling
+    function openAuthModal() {
+      authModal.style.display = 'flex';
+      authError.style.display = 'none';
+    }
+
+    function closeAuthModal() {
+      authModal.style.display = 'none';
+    }
+
+    btnOpenAuth.addEventListener('click', openAuthModal);
+    btnCloseAlert.addEventListener('click', () => { revocationAlert.style.display = 'none'; });
+
+    // Quick Login buttons
+    document.querySelectorAll('.btn-quick-user').forEach(btn => {
+      btn.addEventListener('click', () => {
+        usernameInput.value = btn.dataset.user;
+        passwordInput.value = btn.dataset.pass;
+        loginForm.dispatchEvent(new Event('submit'));
+      });
+    });
+
+    // Login Form Submit
+    loginForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const username = usernameInput.value.trim();
+      const password = passwordInput.value;
+      authError.style.display = 'none';
+      const submitBtn = document.getElementById('btnLoginSubmit');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Verifying with Django...';
+
+      try {
+        const res = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username, password })
+        });
+
+        const data = await res.json();
+        if (!res.ok) {
+          throw new Error(data.detail || data.error || 'Authentication failed');
+        }
+
+        currentUser = {
+          username: data.username,
+          user_id: data.user_id,
+          access: data.access,
+          refresh: data.refresh,
+          exp: data.exp
+        };
+
+        localStorage.setItem('synapse_user', JSON.stringify(currentUser));
+        closeAuthModal();
+        updateUserUI();
+        connectSocket(currentUser.access);
+        renderGroupsList();
+      } catch (err) {
+        authError.textContent = err.message;
+        authError.style.display = 'block';
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Sign In & Connect';
+      }
+    });
+
+    // Logout
+    btnLogout.addEventListener('click', () => {
+      localStorage.removeItem('synapse_user');
+      currentUser = null;
+      if (socket) socket.disconnect();
+      updateUserUI();
+      leaveCurrentRoomUI();
+      openAuthModal();
+    });
+
+    function updateUserUI() {
+      if (currentUser) {
+        btnOpenAuth.style.display = 'none';
+        userPill.style.display = 'flex';
+        userPillName.textContent = currentUser.username;
+        userPillId.textContent = `Django ID: #${currentUser.user_id}`;
+        userAvatar.textContent = currentUser.username.charAt(0).toUpperCase();
+        startTokenTimer();
+      } else {
+        btnOpenAuth.style.display = 'block';
+        userPill.style.display = 'none';
+        stopTokenTimer();
+      }
+    }
+
+    // Token Countdown Timer
+    function startTokenTimer() {
+      stopTokenTimer();
+      if (!currentUser || !currentUser.exp) return;
+
+      const updateTimer = () => {
+        const nowSec = Math.floor(Date.now() / 1000);
+        const remSec = currentUser.exp - nowSec;
+        if (remSec <= 0) {
+          timerVal.textContent = '00:00 (Expired)';
+          tokenAlert.style.display = 'flex';
+          tokenAlertText.textContent = 'Access token expired. Reconnect required.';
+          return;
+        }
+        const m = Math.floor(remSec / 60);
+        const s = remSec % 60;
+        timerVal.textContent = `${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}`;
+      };
+
+      updateTimer();
+      tokenExpiryInterval = setInterval(updateTimer, 1000);
+    }
+
+    function stopTokenTimer() {
+      if (tokenExpiryInterval) clearInterval(tokenExpiryInterval);
+    }
+
+    // Renew Token via Refresh Proxy
+    async function renewToken() {
+      if (!currentUser || !currentUser.refresh) {
+        openAuthModal();
+        return;
+      }
+      try {
+        const res = await fetch('/api/auth/refresh', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ refresh: currentUser.refresh })
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error('Token refresh failed');
+
+        currentUser.access = data.access;
+        currentUser.exp = data.exp;
+        localStorage.setItem('synapse_user', JSON.stringify(currentUser));
+        tokenAlert.style.display = 'none';
+        startTokenTimer();
+
+        // Reconnect socket with fresh token (Decision Q3 - Option A)
+        connectSocket(data.access);
+      } catch (e) {
+        console.error('Renew error:', e);
+        openAuthModal();
+      }
+    }
+    btnRenewToken.addEventListener('click', renewToken);
+
+    // Socket.IO Connection
+    function connectSocket(token) {
+      if (socket) {
+        socket.disconnect();
+      }
+
+      socketStatusText.textContent = 'Connecting…';
+      socketDot.classList.remove('active');
+
+      socket = io({
+        auth: { token },
+        reconnection: true,
+        reconnectionAttempts: 5
+      });
+
+      socket.on('connect', () => {
+        socketDot.classList.add('active');
+        socketStatusText.textContent = 'Connected (Redis DB 0)';
+        tokenAlert.style.display = 'none';
+
+        // Re-join active room if any
+        if (currentRoom) {
+          joinRoom(currentRoom);
+        }
+      });
+
+      socket.on('disconnect', (reason) => {
+        socketDot.classList.remove('active');
+        socketStatusText.textContent = 'Disconnected';
+        console.warn('Socket disconnected:', reason);
+      });
+
+      socket.on('connect_error', (err) => {
+        socketDot.classList.remove('active');
+        socketStatusText.textContent = 'Auth Error';
+        console.error('Socket connect error:', err.message);
+        if (err.message.includes('expired')) {
+          tokenAlert.style.display = 'flex';
+          tokenAlertText.textContent = 'Session token expired: ' + err.message;
+        }
+      });
+
+      // Token Expired Event from server
+      socket.on('token_expired', (data) => {
+        tokenAlert.style.display = 'flex';
+        tokenAlertText.textContent = data.reason || 'Token expired during session.';
+        setMessagingActive(false);
+      });
+
+      // Instant Revocation Event from Redis Pub/Sub (Decision Q2)
+      socket.on('membership_revoked', (data) => {
+        console.warn('[Instant Kick Received]', data);
+        if (currentRoom === data.room) {
+          revocationAlert.style.display = 'flex';
+          revocationAlertText.textContent = `⛔ ACCESS REVOKED: ${data.reason}`;
+          setMessagingActive(false);
+          appendSystemMessage(`⚠️ You were immediately kicked out of room ${data.room} by an administrator.`);
+          currentRoom = null;
+          chatHeaderActions.style.display = 'none';
+          chatSubtitle.textContent = 'Membership severed by Redis authorization engine';
+          renderGroupsList();
+        }
+      });
+
+      // Room History
+      socket.on('history', (data) => {
+        if (data.room !== currentRoom) return;
+        messagesContainer.innerHTML = '';
+        if (data.messages && data.messages.length > 0) {
+          data.messages.forEach(addMessageBubble);
+        } else {
+          appendSystemMessage(`Joined room ${data.room}. No previous chat history.`);
+        }
+        scrollBottom();
+      });
+
+      // New Chat Message
+      socket.on('chat message', (msg) => {
+        if (msg.room !== currentRoom) return;
+        addMessageBubble(msg);
+        scrollBottom();
+      });
+
+      // System Message
+      socket.on('system_message', (data) => {
+        if (data.room === currentRoom) {
+          appendSystemMessage(data.sys);
+          scrollBottom();
+        }
+      });
+
+      // Unauthorized Room Join
+      socket.on('unauthorized', (data) => {
+        revocationAlert.style.display = 'flex';
+        revocationAlertText.textContent = `🚫 ${data.error}`;
+        leaveCurrentRoomUI();
+      });
+    }
+
+    // Join Room
+    function joinRoom(roomId) {
+      if (!socket || !socket.connected) {
+        alert('Socket not connected. Please log in.');
+        return;
+      }
+
+      currentRoom = roomId;
+      revocationAlert.style.display = 'none';
+
+      // Update Header
+      const known = KNOWN_GROUPS.find(g => g.id === roomId);
+      const name = known ? known.name : 'Group ' + roomId.substring(0, 8);
+      chatTitle.innerHTML = `<span>${name}</span> <span class="redis-sec-badge">🔒 Redis Authorized (SET check active)</span>`;
+      chatSubtitle.textContent = `UUID: ${roomId}`;
+      chatHeaderActions.style.display = 'block';
+
+      // Join socket room with ack
+      socket.emit('join_room', roomId, (response) => {
+        if (!response.success) {
+          revocationAlert.style.display = 'flex';
+          revocationAlertText.textContent = `🚫 ${response.error}`;
+          leaveCurrentRoomUI();
+        } else {
+          setMessagingActive(true);
+        }
+      });
+
+      highlightActiveRoomCard(roomId);
+    }
+
+    // Leave Room
+    btnLeaveRoom.addEventListener('click', () => {
+      if (socket && currentRoom) {
+        socket.emit('leave_room', currentRoom);
+      }
+      leaveCurrentRoomUI();
+    });
+
+    function leaveCurrentRoomUI() {
+      currentRoom = null;
+      chatTitle.innerHTML = '<span>No room selected</span>';
+      chatSubtitle.textContent = 'Select or join an authorized room to start messaging';
+      chatHeaderActions.style.display = 'none';
+      messagesContainer.innerHTML = '';
+      messagesContainer.appendChild(emptyState);
+      setMessagingActive(false);
+      highlightActiveRoomCard(null);
+    }
+
+    function setMessagingActive(active) {
+      messageInput.disabled = !active;
+      btnSend.disabled = !active;
+      if (active) {
+        messageInput.placeholder = `Message ${chatTitle.textContent}...`;
+        messageInput.focus();
+      } else {
+        messageInput.placeholder = 'Join an authorized room to chat...';
+      }
+    }
+
+    // Send Message
+    composerForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const text = messageInput.value.trim();
+      if (!text || !currentRoom || !socket || !socket.connected) return;
+
+      socket.emit('chat message', {
+        room: currentRoom,
+        msg: text
+      }, (ack) => {
+        if (ack && !ack.success) {
+          alert('Message failed: ' + ack.error);
+        }
+      });
+
+      messageInput.value = '';
+    });
+
+    // Render Message Bubble
+    function addMessageBubble(m) {
+      if (emptyState.parentNode === messagesContainer) {
+        messagesContainer.removeChild(emptyState);
+      }
+
+      const isMine = m.mine !== undefined ? m.mine : (Number(m.user_id) === Number(currentUser?.user_id));
+      const wrapper = document.createElement('div');
+      wrapper.className = `msg-wrapper ${isMine ? 'mine' : 'other'}`;
+
+      const meta = document.createElement('div');
+      meta.className = 'msg-meta';
+      
+      const timeStr = m.created_at ? new Date(m.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+      if (!isMine) {
+        meta.innerHTML = `<span class="user-tag">${m.user || 'User'}</span> <span class="user-id-chip">#${m.user_id || '?'}</span> <span>${timeStr}</span>`;
+      } else {
+        meta.innerHTML = `<span>${timeStr}</span> <span class="user-id-chip">You (#${m.user_id})</span>`;
+      }
+
+      const bubble = document.createElement('div');
+      bubble.className = 'msg-bubble';
+      bubble.textContent = m.msg;
+
+      wrapper.appendChild(meta);
+      wrapper.appendChild(bubble);
+      messagesContainer.appendChild(wrapper);
+    }
+
+    function appendSystemMessage(text) {
+      const banner = document.createElement('div');
+      banner.className = 'system-banner';
+      banner.textContent = text;
+      messagesContainer.appendChild(banner);
+    }
+
+    function scrollBottom() {
+      messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+
+    // Groups rendering & Redis Membership inspection
+    async function renderGroupsList() {
+      roomListEl.innerHTML = '';
+      for (const group of KNOWN_GROUPS) {
+        const card = document.createElement('div');
+        card.className = `room-card ${currentRoom === group.id ? 'active' : ''}`;
+        card.dataset.id = group.id;
+
+        // Query Redis membership status
+        let isAuthorized = false;
+        try {
+          const res = await fetch(`/api/groups/${group.id}/members`);
+          if (res.ok) {
+            const data = await res.json();
+            if (currentUser && data.members.includes(Number(currentUser.user_id))) {
+              isAuthorized = true;
+            }
+          }
+        } catch (e) {}
+
+        card.innerHTML = `
+          <div class="room-card-head">
+            <span class="room-name">💬 ${group.name}</span>
+            <span class="room-auth-tag ${isAuthorized ? 'tag-authorized' : 'tag-unauthorized'}">
+              ${isAuthorized ? 'Authorized' : 'Locked'}
+            </span>
+          </div>
+          <div class="room-id-code">${group.id}</div>
+          <div style="font-size: 11px; color: var(--text-dim);">${group.desc}</div>
+        `;
+
+        card.addEventListener('click', () => {
+          joinRoom(group.id);
+        });
+
+        roomListEl.appendChild(card);
+      }
+    }
+
+    function highlightActiveRoomCard(roomId) {
+      document.querySelectorAll('.room-card').forEach(c => {
+        if (c.dataset.id === roomId) c.classList.add('active');
+        else c.classList.remove('active');
+      });
+    }
+
+    btnRefreshGroups.addEventListener('click', renderGroupsList);
+
+    // Custom Room Form
+    joinCustomForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const id = customRoomInput.value.trim();
+      if (!id) return;
+      joinRoom(id);
+      customRoomInput.value = '';
+    });
+
+    // Revocation Simulator: Kick jane_doe
+    btnSimKickJane.addEventListener('click', async () => {
+      const groupId = '9005718a-0827-4bd7-82ba-51b5de8e4901';
+      btnSimKickJane.textContent = 'Removing...';
+      try {
+        const res = await fetch(`http://localhost:8000/group/demo/${groupId}/remove/jane_doe/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${currentUser?.access}`
+          }
+        });
+        const data = await res.json();
+        alert(`Kick Event Triggered!\nDjango DB Removed & Published to Redis:\n${JSON.stringify(data, null, 2)}`);
+        renderGroupsList();
+      } catch (err) {
+        alert('Simulator call error: ' + err.message);
+      } finally {
+        btnSimKickJane.innerHTML = `<span>⛔ Kick jane_doe from Backend</span><small>DELETE + SREM</small>`;
+      }
+    });
+
+    // Revocation Simulator: Add jane_doe back
+    btnSimAddJane.addEventListener('click', async () => {
+      const groupId = '9005718a-0827-4bd7-82ba-51b5de8e4901';
+      btnSimAddJane.textContent = 'Adding...';
+      try {
+        const res = await fetch(`http://localhost:8000/group/demo/${groupId}/add/jane_doe/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Authorization': `Bearer ${currentUser?.access}`
+          }
+        });
+        const data = await res.json();
+        alert(`Add Member Event Triggered!\nDjango DB Created & Added to Redis SET:\n${JSON.stringify(data, null, 2)}`);
+        renderGroupsList();
+      } catch (err) {
+        alert('Simulator call error: ' + err.message);
+      } finally {
+        btnSimAddJane.innerHTML = `<span>➕ Add jane_doe to Backend</span><small>POST + SADD</small>`;
+      }
+    });
+
+    // Inspect Redis
+    btnInspectRedis.addEventListener('click', async () => {
+      try {
+        const res = await fetch('/api/groups');
+        const data = await res.json();
+        alert('Current Redis Groups & Members (SET values):\n\n' + JSON.stringify(data, null, 2));
+      } catch (e) {
+        alert('Failed to inspect Redis: ' + e.message);
+      }
+    });
+
+    // Start
+    init();
+  </script>
+</body>
+</html>

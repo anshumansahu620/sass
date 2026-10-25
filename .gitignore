@@ -64,3 +64,10 @@ test_live_api.py
 
 migrations/
 
+
+#test files
+test_all_apis.py
+test_e2e_messaging.js
+test_live_api.py
+test_redis_pubsub.py
+

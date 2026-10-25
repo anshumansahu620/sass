@@ -203,3 +203,7 @@ EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS") == "True"
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", os.getenv("EMAIL_HOST_USER", "noreply@attendance.com"))
+
+# Redis DB 0 -- real-time group membership (used by Node.js WebSocket auth)
+# DB 1 is reserved for Django cache (REDIS_URL / django-redis)
+REDIS_URL_WS = os.getenv("REDIS_URL_WS", "redis://redis:6379/0")

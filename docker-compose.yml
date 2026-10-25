@@ -28,11 +28,15 @@ services:
     environment:
       - PORT=8080
       - NODE_ENV=production
-      - REDIS_URL=redis://redis:6379
+      - REDIS_URL=redis://redis:6379/0
       - MONGO_URL=mongodb://mongo:27017/chatapp
+      - JWT_SECRET=django-insecure-dummy-key
+      - DJANGO_URL=http://web:8000
     depends_on:
       redis:
         condition: service_healthy
+      mongo:
+        condition: service_started
 
   # Container 3: PostgreSQL Database (Shared Auth)
   db:

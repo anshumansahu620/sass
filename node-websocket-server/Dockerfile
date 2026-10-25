@@ -8,8 +8,9 @@ COPY package*.json ./
 # Install production dependencies
 RUN npm install --omit=dev
 
-# Copy application source code
-COPY . .
+# Copy application source code and adjust ownership
+COPY --chown=node:node . .
+RUN chown -R node:node /app
 
 # Expose the default WebSocket port
 EXPOSE 8080
