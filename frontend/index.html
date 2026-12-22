@@ -1,0 +1,895 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Core &amp; Group API Tester</title>
+  <style>
+    :root {
+      --bg: #0b0f17;
+      --panel: #121826;
+      --panel-alt: #182032;
+      --border: #263147;
+      --text: #e5ecf6;
+      --muted: #93a3bd;
+      --accent: #3b82f6;
+      --accent-hover: #2563eb;
+      --ok: #10b981;
+      --warn: #f59e0b;
+      --err: #ef4444;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --sans: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.45;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(11, 15, 23, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-family: var(--mono);
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--muted);
+    }
+    .badge.ok { color: var(--ok); border-color: rgba(16, 185, 129, 0.4); background: rgba(16, 185, 129, 0.1); }
+    .badge.err { color: var(--err); border-color: rgba(239, 68, 68, 0.4); background: rgba(239, 68, 68, 0.1); }
+    .badge.warn { color: var(--warn); border-color: rgba(245, 158, 11, 0.4); background: rgba(245, 158, 11, 0.1); }
+    .top-controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      align-items: center;
+    }
+    .top-controls input {
+      width: 220px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-family: var(--mono);
+    }
+    .layout {
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(320px, 0.95fr);
+      gap: 16px;
+      padding: 16px 20px 40px;
+      max-width: 1520px;
+      margin: 0 auto;
+    }
+    @media (max-width: 1024px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+    .section-title {
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--muted);
+      margin: 4px 0 -6px;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+      gap: 12px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+    .card-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .card-head h3 {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .endpoint {
+      font-family: var(--mono);
+      font-size: 11px;
+      color: var(--muted);
+      word-break: break-all;
+    }
+    .method {
+      font-family: var(--mono);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+    }
+    .m-post { background: rgba(59, 130, 246, 0.16); color: #60a5fa; }
+    .m-get { background: rgba(16, 185, 129, 0.16); color: #34d399; }
+    .m-del { background: rgba(239, 68, 68, 0.16); color: #f87171; }
+    form { display: flex; flex-direction: column; gap: 8px; }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      font-size: 11px;
+      color: var(--muted);
+    }
+    input, select, textarea {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-size: 13px;
+      font-family: var(--sans);
+      width: 100%;
+    }
+    input:focus, select:focus, textarea:focus {
+      outline: none;
+      border-color: var(--accent);
+    }
+    .row { display: flex; gap: 8px; align-items: flex-end; }
+    .row > * { flex: 1; }
+    button, a.btn {
+      background: var(--accent);
+      color: #fff;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      white-space: nowrap;
+    }
+    button:hover, a.btn:hover { background: var(--accent-hover); }
+    button.secondary, a.btn.secondary {
+      background: var(--panel-alt);
+      border: 1px solid var(--border);
+      color: var(--text);
+    }
+    button.secondary:hover, a.btn.secondary:hover { background: #222c42; }
+    button.danger { background: #dc2626; }
+    button.danger:hover { background: #b91c1c; }
+    button:disabled { opacity: 0.55; cursor: not-allowed; }
+    .sticky-right {
+      position: sticky;
+      top: 74px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      max-height: calc(100vh - 90px);
+    }
+    pre {
+      margin: 0;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow: auto;
+      max-height: 360px;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .history-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 220px;
+      overflow-y: auto;
+    }
+    .history-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 6px 8px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      font-size: 11px;
+      font-family: var(--mono);
+      cursor: pointer;
+    }
+    .history-item:hover { border-color: var(--accent); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+      text-align: left;
+    }
+    th { color: var(--muted); font-weight: 600; font-size: 11px; }
+    .muted { color: var(--muted); font-size: 12px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>Core &amp; Group API Tester</span>
+      <span id="authBadge" class="badge warn">Not Authenticated</span>
+    </div>
+    <div class="top-controls">
+      <label style="flex-direction:row;align-items:center;gap:6px;">
+        <span>API Base:</span>
+        <input id="apiBase" type="text" value="http://localhost:8000" />
+      </label>
+      <a id="swaggerLink" class="btn secondary" href="http://localhost:8000/swagger/" target="_blank" rel="noreferrer">Swagger UI</a>
+      <button type="button" class="secondary" onclick="clearTokens()">Clear Tokens</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <!-- Left Column: Core & Group API Forms -->
+    <div class="col">
+      <div class="section-title">Core App (/core/) — Authentication &amp; Account</div>
+      <div class="grid-2">
+        <!-- Login / Token -->
+        <div class="card">
+          <div class="card-head">
+            <h3>1. Obtain JWT Token (Login)</h3>
+            <span class="method m-post">POST</span>
+          </div>
+          <div class="endpoint">/core/api/token/</div>
+          <form onsubmit="handleLogin(event)">
+            <label>Username
+              <input id="loginUsername" type="text" placeholder="chunaid khan" required />
+            </label>
+            <label>Password
+              <input id="loginPassword" type="password" placeholder="Password" required />
+            </label>
+            <button type="submit">Login &amp; Save JWT</button>
+          </form>
+        </div>
+
+        <!-- Refresh Token -->
+        <div class="card">
+          <div class="card-head">
+            <h3>2. Refresh Access Token</h3>
+            <span class="method m-post">POST</span>
+          </div>
+          <div class="endpoint">/core/api/token/refresh/</div>
+          <form onsubmit="handleRefresh(event)">
+            <label>Refresh Token
+              <textarea id="refreshTokenInput" rows="2" placeholder="Auto-filled after login"></textarea>
+            </label>
+            <button type="submit">Refresh Access Token</button>
+          </form>
+        </div>
+
+        <!-- Register -->
+        <div class="card">
+          <div class="card-head">
+            <h3>3. Register User</h3>
+            <span class="method m-post">POST</span>
+          </div>
+          <div class="endpoint">/core/api/register/</div>
+          <form onsubmit="handleRegister(event)">
+            <div class="row">
+              <label>Username
+                <input id="regUsername" type="text" placeholder="john_doe" required />
+              </label>
+              <label>Email
+                <input id="regEmail" type="email" placeholder="john@example.com" required />
+              </label>
+            </div>
+            <div class="row">
+              <label>Password
+                <input id="regPassword" type="password" placeholder="StrongPass123!" required />
+              </label>
+              <label>Avatar URL (optional)
+                <input id="regAvatar" type="url" placeholder="https://example.com/a.png" />
+              </label>
+            </div>
+            <button type="submit">Register (Sends OTP)</button>
+          </form>
+        </div>
+
+        <!-- Verify & Resend OTP -->
+        <div class="card">
+          <div class="card-head">
+            <h3>4. Verify / Resend OTP</h3>
+            <span class="method m-post">POST</span>
+          </div>
+          <div class="endpoint">/core/api/verify-otp/ &amp; /core/api/resend-otp/</div>
+          <form onsubmit="handleVerifyOtp(event)">
+            <label>Email
+              <input id="otpEmail" type="email" placeholder="john@example.com" required />
+            </label>
+            <label>6-Digit OTP
+              <input id="otpCode" type="number" placeholder="123456" required />
+            </label>
+            <div class="row">
+              <button type="submit">Verify OTP</button>
+              <button type="button" class="secondary" onclick="handleResendOtp()">Resend OTP</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- Reset Password -->
+        <div class="card">
+          <div class="card-head">
+            <h3>5. Reset Password (JWT)</h3>
+            <span class="method m-post">POST</span>
+          </div>
+          <div class="endpoint">/core/api/reset-password/</div>
+          <form onsubmit="handleResetPassword(event)">
+            <label>Current Password
+              <input id="oldPassword" type="password" required />
+            </label>
+            <label>New Password
+              <input id="newPassword" type="password" required />
+            </label>
+            <button type="submit">Reset Password</button>
+          </form>
+        </div>
+
+        <!-- Delete Account -->
+        <div class="card">
+          <div class="card-head">
+            <h3>6. Delete Account (JWT)</h3>
+            <span class="method m-post">POST</span>
+          </div>
+          <div class="endpoint">/core/api/delete-acc/</div>
+          <form onsubmit="handleDeleteAccount(event)">
+            <label>Confirm Current Password
+              <input id="deleteAccPassword" type="password" required />
+            </label>
+            <button type="submit" class="danger">Delete My Account</button>
+          </form>
+        </div>
+      </div>
+
+      <div class="section-title">Group App (/group/) — Organisations, Groups &amp; Members (JWT Required)</div>
+      <div class="grid-2">
+        <!-- Register Organisation -->
+        <div class="card">
+          <div class="card-head">
+            <h3>7. Register Organisation</h3>
+            <span class="method m-post">POST</span>
+          </div>
+          <div class="endpoint">/group/organisation/register/</div>
+          <form onsubmit="handleRegisterOrg(event)">
+            <label>Organisation Name
+              <input id="orgName" type="text" placeholder="Acme Technologies" required />
+            </label>
+            <label>Bio (optional)
+              <input id="orgBio" type="text" placeholder="Enterprise cloud solutions" />
+            </label>
+            <label>Logo URL (optional)
+              <input id="orgLogo" type="url" placeholder="https://example.com/logo.png" />
+            </label>
+            <button type="submit">Create Organisation</button>
+          </form>
+        </div>
+
+        <!-- Organisation Details -->
+        <div class="card">
+          <div class="card-head">
+            <h3>8. Get Organisation Details</h3>
+            <span class="method m-get">GET</span>
+          </div>
+          <div class="endpoint">/group/organisation/&lt;org_id&gt;/</div>
+          <form onsubmit="handleGetOrg(event)">
+            <label>Organisation UUID
+              <input id="orgIdInput" type="text" placeholder="UUID" required />
+            </label>
+            <button type="submit">Fetch Organisation</button>
+          </form>
+        </div>
+
+        <!-- Create Group -->
+        <div class="card">
+          <div class="card-head">
+            <h3>9. Create Group</h3>
+            <span class="method m-post">POST</span>
+          </div>
+          <div class="endpoint">/group/create/</div>
+          <form onsubmit="handleCreateGroup(event)">
+            <label>Parent Organisation UUID
+              <input id="groupOrgId" type="text" placeholder="Auto-filled from Org" required />
+            </label>
+            <label>Group Name
+              <input id="groupName" type="text" placeholder="Backend Engineering" required />
+            </label>
+            <label>Group Logo URL (optional)
+              <input id="groupLogo" type="url" placeholder="https://example.com/group.png" />
+            </label>
+            <button type="submit">Create Group</button>
+          </form>
+        </div>
+
+        <!-- Group Details & Members -->
+        <div class="card">
+          <div class="card-head">
+            <h3>10. Group Details &amp; Members</h3>
+            <span class="method m-get">GET</span>
+          </div>
+          <div class="endpoint">/group/&lt;group_id&gt;/ &amp; /group/&lt;group_id&gt;/members/</div>
+          <form onsubmit="handleGetGroup(event)">
+            <label>Group UUID
+              <input id="groupIdInput" type="text" placeholder="9005718a-0827-4bd7-82ba-51b5de8e4901" required />
+            </label>
+            <div class="row">
+              <button type="submit">Get Group Details</button>
+              <button type="button" class="secondary" onclick="handleShowMembers()">Show Members</button>
+            </div>
+          </form>
+          <div id="membersTableWrap" style="display:none;margin-top:4px;">
+            <table>
+              <thead>
+                <tr><th>Username</th><th>Role</th><th>Action</th></tr>
+              </thead>
+              <tbody id="membersTableBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Add Member -->
+        <div class="card">
+          <div class="card-head">
+            <h3>11. Add Member to Group</h3>
+            <span class="method m-post">POST</span>
+          </div>
+          <div class="endpoint">/group/&lt;group_id&gt;/add-member/&lt;username&gt;/</div>
+          <form onsubmit="handleAddMember(event)">
+            <label>Group UUID
+              <input id="addMemberGroupId" type="text" placeholder="Group UUID" required />
+            </label>
+            <div class="row">
+              <label>Username
+                <input id="addMemberUsername" type="text" placeholder="jane_doe" required />
+              </label>
+              <label>Role
+                <select id="addMemberRole">
+                  <option value="member">member</option>
+                  <option value="admin">admin</option>
+                </select>
+              </label>
+            </div>
+            <button type="submit">Add Member</button>
+          </form>
+        </div>
+
+        <!-- Remove Member -->
+        <div class="card">
+          <div class="card-head">
+            <h3>12. Remove Member from Group</h3>
+            <span class="method m-del">DELETE</span>
+          </div>
+          <div class="endpoint">/group/&lt;group_id&gt;/remove-member/&lt;username&gt;/</div>
+          <form onsubmit="handleRemoveMember(event)">
+            <label>Group UUID
+              <input id="removeMemberGroupId" type="text" placeholder="Group UUID" required />
+            </label>
+            <label>Username
+              <input id="removeMemberUsername" type="text" placeholder="jane_doe" required />
+            </label>
+            <button type="submit" class="danger">Remove Member</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right Column: Token State & Live Response Inspector -->
+    <div class="col">
+      <div class="sticky-right">
+        <div class="card">
+          <div class="card-head">
+            <h3>JWT Session</h3>
+            <span id="tokenUserBadge" class="badge">No User</span>
+          </div>
+          <label>Access Token (editable for manual testing)
+            <textarea id="accessTokenInput" rows="3" placeholder="Bearer token..." oninput="syncTokenInput()"></textarea>
+          </label>
+          <div id="tokenClaims" class="muted" style="font-family:var(--mono);font-size:11px;"></div>
+        </div>
+
+        <div class="card" style="flex:1;min-height:260px;">
+          <div class="card-head">
+            <h3>Last Response</h3>
+            <span id="respStatusBadge" class="badge">Idle</span>
+          </div>
+          <div id="respMeta" class="endpoint">Submit any form on the left to inspect request &amp; response.</div>
+          <pre id="respBody">{}</pre>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Request History</h3>
+            <button type="button" class="secondary" style="padding:4px 8px;font-size:11px;" onclick="clearHistory()">Clear</button>
+          </div>
+          <div id="historyList" class="history-list">
+            <div class="muted">No requests yet.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const STORAGE_KEYS = {
+      apiBase: 'tester_api_base',
+      access: 'tester_access_token',
+      refresh: 'tester_refresh_token',
+    };
+
+    const historyLog = [];
+
+    function getBaseUrl() {
+      const raw = document.getElementById('apiBase').value.trim().replace(/\/+$/, '');
+      localStorage.setItem(STORAGE_KEYS.apiBase, raw);
+      document.getElementById('swaggerLink').href = `${raw}/swagger/`;
+      return raw;
+    }
+
+    function decodeJwt(token) {
+      try {
+        const payload = token.split('.')[1];
+        const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
+        return JSON.parse(json);
+      } catch {
+        return null;
+      }
+    }
+
+    function updateAuthUI() {
+      const access = document.getElementById('accessTokenInput').value.trim();
+      const authBadge = document.getElementById('authBadge');
+      const userBadge = document.getElementById('tokenUserBadge');
+      const claimsEl = document.getElementById('tokenClaims');
+
+      if (!access) {
+        authBadge.textContent = 'Not Authenticated';
+        authBadge.className = 'badge warn';
+        userBadge.textContent = 'No User';
+        userBadge.className = 'badge';
+        claimsEl.textContent = 'No active JWT access token.';
+        return;
+      }
+
+      const claims = decodeJwt(access);
+      if (claims) {
+        const expDate = claims.exp ? new Date(claims.exp * 1000) : null;
+        const expired = expDate && expDate.getTime() <= Date.now();
+        authBadge.textContent = expired ? 'Token Expired' : 'Authenticated';
+        authBadge.className = expired ? 'badge err' : 'badge ok';
+        userBadge.textContent = `${claims.username || 'user'} (id:${claims.user_id ?? '?'})`;
+        userBadge.className = expired ? 'badge err' : 'badge ok';
+        claimsEl.textContent = `user_id=${claims.user_id} | exp=${expDate ? expDate.toLocaleString() : 'n/a'}`;
+      } else {
+        authBadge.textContent = 'Custom Token';
+        authBadge.className = 'badge';
+        userBadge.textContent = 'Custom';
+        claimsEl.textContent = 'Unable to decode JWT payload.';
+      }
+    }
+
+    function setTokens(access, refresh) {
+      if (access !== undefined) {
+        document.getElementById('accessTokenInput').value = access || '';
+        localStorage.setItem(STORAGE_KEYS.access, access || '');
+      }
+      if (refresh !== undefined) {
+        document.getElementById('refreshTokenInput').value = refresh || '';
+        localStorage.setItem(STORAGE_KEYS.refresh, refresh || '');
+      }
+      updateAuthUI();
+    }
+
+    function syncTokenInput() {
+      localStorage.setItem(STORAGE_KEYS.access, document.getElementById('accessTokenInput').value.trim());
+      updateAuthUI();
+    }
+
+    function clearTokens() {
+      setTokens('', '');
+    }
+
+    function syncGroupUuidFields(groupId) {
+      if (!groupId) return;
+      document.getElementById('groupIdInput').value = groupId;
+      document.getElementById('addMemberGroupId').value = groupId;
+      document.getElementById('removeMemberGroupId').value = groupId;
+    }
+
+    function syncOrgUuidFields(orgId) {
+      if (!orgId) return;
+      document.getElementById('orgIdInput').value = orgId;
+      document.getElementById('groupOrgId').value = orgId;
+    }
+
+    async function callApi(method, path, body = null, useAuth = false) {
+      const base = getBaseUrl();
+      const url = `${base}${path}`;
+      const headers = { 'Content-Type': 'application/json' };
+      if (useAuth) {
+        const token = document.getElementById('accessTokenInput').value.trim();
+        if (token) headers['Authorization'] = `Bearer ${token}`;
+      }
+
+      const started = performance.now();
+      let status = 0;
+      let data = null;
+
+      try {
+        const res = await fetch(url, {
+          method,
+          headers,
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        status = res.status;
+        const text = await res.text();
+        try {
+          data = text ? JSON.parse(text) : { status: res.statusText };
+        } catch {
+          data = { raw: text };
+        }
+      } catch (err) {
+        data = { error: err.message || 'Network request failed' };
+      }
+
+      const ms = Math.round(performance.now() - started);
+      renderResponse(method, path, status, ms, data);
+      return { ok: status >= 200 && status < 300, status, data };
+    }
+
+    function renderResponse(method, path, status, ms, data) {
+      const badge = document.getElementById('respStatusBadge');
+      const meta = document.getElementById('respMeta');
+      const bodyEl = document.getElementById('respBody');
+
+      badge.textContent = status ? `${status} (${ms}ms)` : `ERR (${ms}ms)`;
+      badge.className = status >= 200 && status < 300 ? 'badge ok' : 'badge err';
+      meta.textContent = `${method} ${path}`;
+      bodyEl.textContent = JSON.stringify(data, null, 2);
+
+      historyLog.unshift({ method, path, status, ms, data, time: new Date().toLocaleTimeString() });
+      if (historyLog.length > 25) historyLog.pop();
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = document.getElementById('historyList');
+      if (historyLog.length === 0) {
+        list.innerHTML = '<div class="muted">No requests yet.</div>';
+        return;
+      }
+      list.innerHTML = '';
+      historyLog.forEach((item) => {
+        const div = document.createElement('div');
+        div.className = 'history-item';
+        const ok = item.status >= 200 && item.status < 300;
+        div.innerHTML = `
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${item.method} ${item.path}</span>
+          <span class="badge ${ok ? 'ok' : 'err'}">${item.status || 'ERR'}</span>
+        `;
+        div.onclick = () => {
+          document.getElementById('respStatusBadge').textContent = `${item.status || 'ERR'} (${item.ms}ms)`;
+          document.getElementById('respStatusBadge').className = `badge ${ok ? 'ok' : 'err'}`;
+          document.getElementById('respMeta').textContent = `${item.method} ${item.path} @ ${item.time}`;
+          document.getElementById('respBody').textContent = JSON.stringify(item.data, null, 2);
+        };
+        list.appendChild(div);
+      });
+    }
+
+    function clearHistory() {
+      historyLog.length = 0;
+      renderHistory();
+    }
+
+    // Core handlers
+    async function handleLogin(e) {
+      e.preventDefault();
+      const username = document.getElementById('loginUsername').value.trim();
+      const password = document.getElementById('loginPassword').value;
+      const res = await callApi('POST', '/core/api/token/', { username, password });
+      if (res.ok && res.data?.access) {
+        setTokens(res.data.access, res.data.refresh);
+      }
+    }
+
+    async function handleRefresh(e) {
+      e.preventDefault();
+      const refresh = document.getElementById('refreshTokenInput').value.trim();
+      const res = await callApi('POST', '/core/api/token/refresh/', { refresh });
+      if (res.ok && res.data?.access) {
+        setTokens(res.data.access, res.data.refresh || refresh);
+      }
+    }
+
+    async function handleRegister(e) {
+      e.preventDefault();
+      const username = document.getElementById('regUsername').value.trim();
+      const email = document.getElementById('regEmail').value.trim();
+      const password = document.getElementById('regPassword').value;
+      const avatar = document.getElementById('regAvatar').value.trim();
+      const payload = { username, email, password };
+      if (avatar) payload.avatar = avatar;
+      const res = await callApi('POST', '/core/api/register/', payload);
+      if (res.ok) {
+        document.getElementById('otpEmail').value = email;
+        document.getElementById('loginUsername').value = username;
+      }
+    }
+
+    async function handleVerifyOtp(e) {
+      e.preventDefault();
+      const email = document.getElementById('otpEmail').value.trim();
+      const otp = Number(document.getElementById('otpCode').value);
+      await callApi('POST', '/core/api/verify-otp/', { email, otp });
+    }
+
+    async function handleResendOtp() {
+      const email = document.getElementById('otpEmail').value.trim();
+      if (!email) return;
+      await callApi('POST', '/core/api/resend-otp/', { email });
+    }
+
+    async function handleResetPassword(e) {
+      e.preventDefault();
+      const password = document.getElementById('oldPassword').value;
+      const new_password = document.getElementById('newPassword').value;
+      await callApi('POST', '/core/api/reset-password/', { password, new_password }, true);
+    }
+
+    async function handleDeleteAccount(e) {
+      e.preventDefault();
+      const password = document.getElementById('deleteAccPassword').value;
+      const res = await callApi('POST', '/core/api/delete-acc/', { password }, true);
+      if (res.ok) clearTokens();
+    }
+
+    // Group & Organisation handlers
+    async function handleRegisterOrg(e) {
+      e.preventDefault();
+      const org_name = document.getElementById('orgName').value.trim();
+      const bio = document.getElementById('orgBio').value.trim();
+      const logo = document.getElementById('orgLogo').value.trim();
+      const payload = { org_name };
+      if (bio) payload.bio = bio;
+      if (logo) payload.logo = logo;
+      const res = await callApi('POST', '/group/organisation/register/', payload, true);
+      if (res.ok && res.data?.id) {
+        syncOrgUuidFields(res.data.id);
+      }
+    }
+
+    async function handleGetOrg(e) {
+      e.preventDefault();
+      const orgId = document.getElementById('orgIdInput').value.trim();
+      await callApi('GET', `/group/organisation/${encodeURIComponent(orgId)}/`, null, true);
+    }
+
+    async function handleCreateGroup(e) {
+      e.preventDefault();
+      const organisation = document.getElementById('groupOrgId').value.trim();
+      const group_name = document.getElementById('groupName').value.trim();
+      const group_logo = document.getElementById('groupLogo').value.trim();
+      const payload = { organisation, group_name };
+      if (group_logo) payload.group_logo = group_logo;
+      const res = await callApi('POST', '/group/create/', payload, true);
+      if (res.ok && res.data?.id) {
+        syncGroupUuidFields(res.data.id);
+      }
+    }
+
+    async function handleGetGroup(e) {
+      e.preventDefault();
+      const groupId = document.getElementById('groupIdInput').value.trim();
+      syncGroupUuidFields(groupId);
+      await callApi('GET', `/group/${encodeURIComponent(groupId)}/`, null, true);
+    }
+
+    async function handleShowMembers() {
+      const groupId = document.getElementById('groupIdInput').value.trim();
+      if (!groupId) return;
+      syncGroupUuidFields(groupId);
+      const res = await callApi('GET', `/group/${encodeURIComponent(groupId)}/members/`, null, true);
+      const wrap = document.getElementById('membersTableWrap');
+      const tbody = document.getElementById('membersTableBody');
+      if (res.ok && Array.isArray(res.data)) {
+        wrap.style.display = 'block';
+        tbody.innerHTML = '';
+        res.data.forEach((m) => {
+          const tr = document.createElement('tr');
+          tr.innerHTML = `
+            <td>${m.username || m.user}</td>
+            <td><span class="badge">${m.role}</span></td>
+            <td><button type="button" class="danger" style="padding:3px 7px;font-size:11px;">Remove</button></td>
+          `;
+          tr.querySelector('button').onclick = async () => {
+            await callApi('DELETE', `/group/${encodeURIComponent(groupId)}/remove-member/${encodeURIComponent(m.username)}/`, null, true);
+            handleShowMembers();
+          };
+          tbody.appendChild(tr);
+        });
+      }
+    }
+
+    async function handleAddMember(e) {
+      e.preventDefault();
+      const groupId = document.getElementById('addMemberGroupId').value.trim();
+      const username = document.getElementById('addMemberUsername').value.trim();
+      const role = document.getElementById('addMemberRole').value;
+      syncGroupUuidFields(groupId);
+      const res = await callApi(
+        'POST',
+        `/group/${encodeURIComponent(groupId)}/add-member/${encodeURIComponent(username)}/`,
+        { role },
+        true
+      );
+      if (res.ok) handleShowMembers();
+    }
+
+    async function handleRemoveMember(e) {
+      e.preventDefault();
+      const groupId = document.getElementById('removeMemberGroupId').value.trim();
+      const username = document.getElementById('removeMemberUsername').value.trim();
+      syncGroupUuidFields(groupId);
+      const res = await callApi(
+        'DELETE',
+        `/group/${encodeURIComponent(groupId)}/remove-member/${encodeURIComponent(username)}/`,
+        null,
+        true
+      );
+      if (res.ok) handleShowMembers();
+    }
+
+    // Initialize saved settings
+    (function init() {
+      const savedBase = localStorage.getItem(STORAGE_KEYS.apiBase);
+      if (savedBase) {
+        document.getElementById('apiBase').value = savedBase;
+      } else if (window.location.origin.startsWith('http')) {
+        document.getElementById('apiBase').value = window.location.origin;
+      }
+      getBaseUrl();
+
+      const savedAccess = localStorage.getItem(STORAGE_KEYS.access) || '';
+      const savedRefresh = localStorage.getItem(STORAGE_KEYS.refresh) || '';
+      setTokens(savedAccess, savedRefresh);
+    })();
+  </script>
+</body>
+</html>
