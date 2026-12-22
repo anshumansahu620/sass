@@ -15,6 +15,7 @@ Including another URLconf
     2. Add a URL to urlpatterns:  path('blog/', include('blog.urls'))
 """
 from django.contrib import admin
+from django.http import HttpResponse
 from django.urls import path, include, re_path
 from django.conf import settings
 from django.conf.urls.static import static
@@ -43,10 +44,23 @@ schema_view = get_schema_view(
     authentication_classes=(),
 )
 
+def api_tester_view(request):
+    candidates = [
+        settings.BASE_DIR / 'frontend' / 'index.html',
+        settings.BASE_DIR.parent / 'frontend' / 'index.html',
+    ]
+    for path_candidate in candidates:
+        if path_candidate.exists():
+            return HttpResponse(path_candidate.read_text(encoding='utf-8'), content_type='text/html')
+    return HttpResponse('Frontend tester not found.', status=404)
+
+
 urlpatterns = [
     path('admin/', admin.site.urls),
     path('core/', include('core.urls')),
     path('group/', include('group.urls')),
+    path('tester/', api_tester_view, name='api-tester'),
+    path('app/', api_tester_view, name='api-tester-app'),
 
     # Swagger UI & OpenAPI Specification Routes
     re_path(r'^swagger(?P<format>\.json|\.yaml)$', schema_view.without_ui(cache_timeout=0), name='schema-json'),

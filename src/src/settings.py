@@ -47,7 +47,6 @@ INSTALLED_APPS = [
     'drf_yasg',
     'core',
     'group',
-    'tasks',
 ]
 
 SWAGGER_SETTINGS = {
@@ -72,6 +71,7 @@ SWAGGER_SETTINGS = {
 
 
 MIDDLEWARE = [
+    'src.middleware.SimpleCORSMiddleware',
     'django.middleware.security.SecurityMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -131,16 +131,26 @@ WSGI_APPLICATION = 'src.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
-DATABASES = {
-    "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": "reddit_db",
-        "USER": "postgres",
-        "PASSWORD": "postgres123",
-        "HOST": "db",
-        "PORT": "5432",
+import sys
+
+if 'test' in sys.argv or os.environ.get('USE_SQLITE') == '1':
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': ':memory:',
+        }
     }
-}
+else:
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": os.environ.get("DB_NAME", "reddit_db"),
+            "USER": os.environ.get("DB_USER", "postgres"),
+            "PASSWORD": os.environ.get("DB_PASSWORD", "postgres123"),
+            "HOST": os.environ.get("DB_HOST", "db"),
+            "PORT": os.environ.get("DB_PORT", "5432"),
+        }
+    }
 
 
 # Password validation
@@ -203,7 +213,3 @@ EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS") == "True"
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", os.getenv("EMAIL_HOST_USER", "noreply@attendance.com"))
-
-# Redis DB 0 -- real-time group membership (used by Node.js WebSocket auth)
-# DB 1 is reserved for Django cache (REDIS_URL / django-redis)
-REDIS_URL_WS = os.getenv("REDIS_URL_WS", "redis://redis:6379/0")

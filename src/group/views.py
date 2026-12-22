@@ -268,11 +268,6 @@ def CreateGroup(request):
             user=app_user,
             defaults={'role': GroupMember.Role.ADMIN},
         )
-        try:
-            from .view2 import publish_member_added
-            publish_member_added(str(group.id), request.user.id)
-        except Exception:
-            pass
 
         return Response(
             GroupDetailsSerializer(group).data,
@@ -418,11 +413,6 @@ def add_member_group(request, params, username):
             user=new_app_user,
             role=role,
         )
-        try:
-            from .view2 import publish_member_added
-            publish_member_added(str(group.id), new_user.id)
-        except Exception:
-            pass
 
         serializer = GroupMemberSerializer(member)
         return Response(serializer.data, status=status.HTTP_201_CREATED)
@@ -491,13 +481,7 @@ def remove_group_member(request, params, username):
             status=status.HTTP_404_NOT_FOUND,
         )
 
-    target_user_id = new_user.id
     group_member.delete()
-    try:
-        from .view2 import publish_member_removed
-        publish_member_removed(str(group.id), target_user_id)
-    except Exception:
-        pass
 
     return Response(
         {

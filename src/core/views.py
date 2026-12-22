@@ -128,6 +128,9 @@ class VerifyOTP(GenericAPIView):
         if not otp_obj:
             return Response({"error": "Invalid OTP"}, status=400)
 
+        if otp_obj.verified:
+            return Response({"error": "OTP has already been used"}, status=400)
+
         if otp_obj.is_expired():
             return Response({"error": "OTP expired"}, status=400)
 

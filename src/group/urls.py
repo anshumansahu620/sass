@@ -1,5 +1,5 @@
 from django.urls import path
-from . import views, view2
+from . import views
 
 urlpatterns = [
     # Organisation endpoints
@@ -16,9 +16,4 @@ urlpatterns = [
     path('<str:params>/remove-member/<str:username>/', views.remove_group_member, name='remove-group-member'),
     path('<str:params>/members/', views.show_members, name='show-members'),
     path('<str:params>/', views.group_details, name='group-details'),
-
-    # ── Demo / test routes for Redis pub-sub verification ─────────────────
-    path('demo/<str:group_id>/add/<str:username>/',    view2.demo_add_member,     name='demo-add-member'),
-    path('demo/<str:group_id>/remove/<str:username>/', view2.demo_remove_member,  name='demo-remove-member'),
-    path('demo/<str:group_id>/redis-inspect/',         view2.redis_inspect_group, name='redis-inspect'),
 ]

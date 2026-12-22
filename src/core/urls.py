@@ -13,10 +13,18 @@ from .views import (
 from rest_framework.throttling import ScopedRateThrottle
 from django.urls import path 
 
+class CustomTokenObtainPairSerializer(TokenObtainPairSerializer):
+    @classmethod
+    def get_token(cls, user):
+        token = super().get_token(user)
+        token['username'] = user.username
+        return token
+
+
 class MyTokenObtainPairView(TokenObtainPairView):
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'login'
-    serializer_class = TokenObtainPairSerializer
+    serializer_class = CustomTokenObtainPairSerializer
 
 urlpatterns = [
     path('api/register/', RegisterView.as_view(), name='register'),
