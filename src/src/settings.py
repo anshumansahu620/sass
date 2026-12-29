@@ -47,6 +47,7 @@ INSTALLED_APPS = [
     'drf_yasg',
     'core',
     'group',
+    'pert_graph',
 ]
 
 SWAGGER_SETTINGS = {
@@ -131,7 +132,9 @@ WSGI_APPLICATION = 'src.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.0/ref/settings/#databases
 
+import socket
 import sys
+from urllib.parse import parse_qsl, unquote, urlparse
 
 if 'test' in sys.argv or os.environ.get('USE_SQLITE') == '1':
     DATABASES = {
@@ -140,14 +143,35 @@ if 'test' in sys.argv or os.environ.get('USE_SQLITE') == '1':
             'NAME': ':memory:',
         }
     }
+elif os.environ.get("DATABASE_URL"):
+    parsed_db = urlparse(os.environ["DATABASE_URL"])
+    db_host = parsed_db.hostname or ""
+    db_options = dict(parse_qsl(parsed_db.query))
+    if db_host and "hostaddr" not in db_options:
+        try:
+            # Prefer IPv4 inside Docker bridges where IPv6 internet routing is unavailable
+            db_options["hostaddr"] = socket.gethostbyname(db_host)
+        except OSError:
+            pass
+    DATABASES = {
+        "default": {
+            "ENGINE": "django.db.backends.postgresql",
+            "NAME": unquote(parsed_db.path.lstrip("/")),
+            "USER": unquote(parsed_db.username or ""),
+            "PASSWORD": unquote(parsed_db.password or ""),
+            "HOST": db_host,
+            "PORT": str(parsed_db.port or 5432),
+            "OPTIONS": db_options,
+        }
+    }
 else:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.postgresql",
-            "NAME": os.environ.get("DB_NAME", "reddit_db"),
-            "USER": os.environ.get("DB_USER", "postgres"),
-            "PASSWORD": os.environ.get("DB_PASSWORD", "postgres123"),
-            "HOST": os.environ.get("DB_HOST", "db"),
+            "NAME": os.environ.get("DB_NAME", "neondb"),
+            "USER": os.environ.get("DB_USER", "neondb_owner"),
+            "PASSWORD": os.environ.get("DB_PASSWORD", ""),
+            "HOST": os.environ.get("DB_HOST", "localhost"),
             "PORT": os.environ.get("DB_PORT", "5432"),
         }
     }
@@ -213,3 +237,9 @@ EMAIL_USE_TLS = os.getenv("EMAIL_USE_TLS") == "True"
 EMAIL_HOST_USER = os.getenv("EMAIL_HOST_USER")
 EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 DEFAULT_FROM_EMAIL = os.getenv("DEFAULT_FROM_EMAIL", os.getenv("EMAIL_HOST_USER", "noreply@attendance.com"))
+
+# Cloudinary configuration for image uploads (avatars, org/group logos)
+CLOUDINARY_URL = os.getenv("CLOUDINARY_URL", "")
+CLOUDINARY_CLOUD_NAME = os.getenv("CLOUDINARY_CLOUD_NAME", "")
+CLOUDINARY_API_KEY = os.getenv("CLOUDINARY_API_KEY", "")
+CLOUDINARY_API_SECRET = os.getenv("CLOUDINARY_API_SECRET", "")

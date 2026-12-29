@@ -1,5 +1,5 @@
 services:
-  # Container 1: Django Web Application
+  # Container 1: Django Web Application (connected to Neon PostgreSQL)
   web:
     build: .
     container_name: web_app
@@ -13,29 +13,22 @@ services:
       - media_volume:/app/media
     env_file:
       - .env
-    depends_on:
-      db:
-        condition: service_healthy
-
-  # Container 2: PostgreSQL Database
-  db:
-    image: postgres:17
-    container_name: postgres_db_use
-    restart: always
     environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres123
-      POSTGRES_DB: reddit_db
-    volumes:
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres -d reddit_db"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-      start_period: 10s
+      - MESSAGING_SERVER_URL=http://messaging:8080
+
+  # Container 2: Standalone Express + Socket.IO Messaging Server (shared Neon PostgreSQL)
+  messaging:
+    build: ./messaging-server
+    container_name: messaging_server
+    restart: always
+    ports:
+      - "8080:8080"
+    env_file:
+      - .env
+    environment:
+      - PORT=8080
+      - NODE_ENV=production
 
 volumes:
-  postgres_data:
   static_volume:
   media_volume:

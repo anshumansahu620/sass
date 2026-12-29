@@ -59,6 +59,7 @@ urlpatterns = [
     path('admin/', admin.site.urls),
     path('core/', include('core.urls')),
     path('group/', include('group.urls')),
+    path('pert/', include('pert_graph.urls')),
     path('tester/', api_tester_view, name='api-tester'),
     path('app/', api_tester_view, name='api-tester-app'),
 

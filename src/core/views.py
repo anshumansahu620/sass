@@ -11,6 +11,14 @@ from .serializers import (
     ResendOTPSerializer,
     ResetPasswordSerializer,
     DeleteAccountSerializer,
+    ForgotPasswordSerializer,
+    ForgotPasswordConfirmSerializer,
+    UserProfileSerializer,
+)
+from .cloudinary_utils import (
+    CloudinaryConfigError,
+    ImageValidationError,
+    upload_image_to_cloudinary,
 )
 from .models import Otp, AppUser
 from .utils import send_otp_email
@@ -274,3 +282,176 @@ class DeleteUser(GenericAPIView):
         )
 
         return Response({"message": "Successfully deleted your account"}, status=200)
+
+
+class ForgotPasswordView(GenericAPIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    serializer_class = ForgotPasswordSerializer
+    parser_classes = [JSONParser, FormParser, MultiPartParser]
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        email = serializer.validated_data["email"]
+        user = User.objects.filter(email=email).first()
+        if not user:
+            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        app_user, _ = AppUser.objects.get_or_create(user=user)
+        Otp.objects.filter(user=app_user).delete()
+
+        otp_code = Otp.generate_otp()
+        Otp.objects.create(user=app_user, otp=otp_code)
+        send_otp_email(email=email, otp_code=otp_code, user=user)
+
+        return Response({"message": "Password reset OTP sent successfully"}, status=status.HTTP_200_OK)
+
+
+class ForgotPasswordConfirmView(GenericAPIView):
+    permission_classes = [AllowAny]
+    authentication_classes = []
+    serializer_class = ForgotPasswordConfirmSerializer
+    parser_classes = [JSONParser, FormParser, MultiPartParser]
+
+    def post(self, request):
+        serializer = self.get_serializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        email = serializer.validated_data["email"]
+        otp = serializer.validated_data["otp"]
+        new_password = serializer.validated_data["new_password"]
+
+        user = User.objects.filter(email=email).first()
+        if not user:
+            return Response({"error": "User not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        app_user = AppUser.objects.filter(user=user).first()
+        if not app_user:
+            return Response({"error": "AppUser not found"}, status=status.HTTP_404_NOT_FOUND)
+
+        otp_obj = Otp.objects.filter(user=app_user, otp=otp).last()
+        if not otp_obj:
+            return Response({"error": "Invalid OTP"}, status=status.HTTP_400_BAD_REQUEST)
+        if otp_obj.verified:
+            return Response({"error": "OTP has already been used"}, status=status.HTTP_400_BAD_REQUEST)
+        if otp_obj.is_expired():
+            return Response({"error": "OTP expired"}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            validate_password(new_password, user)
+        except ValidationError as e:
+            return Response({"error": e.messages}, status=status.HTTP_400_BAD_REQUEST)
+
+        user.set_password(new_password)
+        user.save()
+
+        otp_obj.verified = True
+        otp_obj.save()
+
+        return Response({"message": "Password reset successful. You can now sign in."}, status=status.HTTP_200_OK)
+
+
+class ProfileView(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = UserProfileSerializer
+    parser_classes = [JSONParser, FormParser, MultiPartParser]
+
+    def get(self, request):
+        app_user, _ = AppUser.objects.select_related('user').get_or_create(user=request.user)
+        return Response(UserProfileSerializer(app_user).data, status=status.HTTP_200_OK)
+
+    def patch(self, request):
+        app_user, _ = AppUser.objects.select_related('user').get_or_create(user=request.user)
+        serializer = UserProfileSerializer(app_user, data=request.data, partial=True)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer.save()
+        return Response(serializer.data, status=status.HTTP_200_OK)
+
+
+class ProfileAvatarView(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    serializer_class = UserProfileSerializer
+    parser_classes = [MultiPartParser, FormParser, JSONParser]
+
+    def post(self, request):
+        app_user, _ = AppUser.objects.select_related('user').get_or_create(user=request.user)
+        uploaded = request.FILES.get("avatar") or request.FILES.get("image")
+
+        if uploaded:
+            try:
+                upload_res = upload_image_to_cloudinary(
+                    uploaded,
+                    folder="sass/avatars",
+                    public_id=f"user_{request.user.id}",
+                )
+            except ImageValidationError as exc:
+                return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+            except CloudinaryConfigError as exc:
+                return Response({"error": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+            except Exception as exc:
+                return Response({"error": f"Cloudinary upload failed: {exc}"}, status=status.HTTP_502_BAD_GATEWAY)
+
+            app_user.avatar = upload_res["secure_url"]
+            app_user.save(update_fields=["avatar"])
+            return Response(
+                {
+                    "message": "Profile picture updated.",
+                    "avatar": app_user.avatar,
+                    "cloudinary": upload_res,
+                    "profile": UserProfileSerializer(app_user).data,
+                },
+                status=status.HTTP_200_OK,
+            )
+
+        # Fallback: direct avatar URL assignment
+        avatar_url = request.data.get("avatar")
+        if avatar_url is None:
+            return Response(
+                {"error": "Provide an image file ('avatar' or 'image') or an 'avatar' URL."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        serializer = UserProfileSerializer(app_user, data={"avatar": avatar_url}, partial=True)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer.save()
+        return Response(
+            {
+                "message": "Profile picture updated.",
+                "avatar": app_user.avatar,
+                "profile": serializer.data,
+            },
+            status=status.HTTP_200_OK,
+        )
+
+    def delete(self, request):
+        app_user, _ = AppUser.objects.select_related('user').get_or_create(user=request.user)
+        app_user.avatar = None
+        app_user.save(update_fields=["avatar"])
+        return Response(
+            {"message": "Profile picture removed.", "profile": UserProfileSerializer(app_user).data},
+            status=status.HTTP_200_OK,
+        )
+
+
+class CloudinaryImageUploadView(GenericAPIView):
+    permission_classes = [IsAuthenticated]
+    parser_classes = [MultiPartParser, FormParser]
+
+    def post(self, request):
+        uploaded = request.FILES.get("image") or request.FILES.get("file")
+        folder = request.data.get("folder") or "sass/uploads"
+        try:
+            upload_res = upload_image_to_cloudinary(uploaded, folder=folder)
+        except ImageValidationError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_400_BAD_REQUEST)
+        except CloudinaryConfigError as exc:
+            return Response({"error": str(exc)}, status=status.HTTP_503_SERVICE_UNAVAILABLE)
+        except Exception as exc:
+            return Response({"error": f"Cloudinary upload failed: {exc}"}, status=status.HTTP_502_BAD_GATEWAY)
+
+        return Response(upload_res, status=status.HTTP_201_CREATED)

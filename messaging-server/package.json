@@ -1,0 +1,25 @@
+{
+  "name": "sass-messaging-server",
+  "version": "1.0.0",
+  "description": "Standalone Express + Socket.IO messaging server sharing Neon PostgreSQL with Django",
+  "main": "index.js",
+  "scripts": {
+    "start": "node index.js",
+    "test": "node test_e2e_messaging.js"
+  },
+  "dependencies": {
+    "@aws-sdk/client-s3": "^3.750.0",
+    "@aws-sdk/s3-request-presigner": "^3.750.0",
+    "cors": "^2.8.5",
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "hb-plus-portal": "file:../../../hb_assignment",
+    "helmet": "^8.0.0",
+    "jsonwebtoken": "^9.0.2",
+    "pg": "^8.13.1",
+    "socket.io": "^4.8.1"
+  },
+  "devDependencies": {
+    "socket.io-client": "^4.8.1"
+  }
+}

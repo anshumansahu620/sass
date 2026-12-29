@@ -9,7 +9,13 @@ from .views import (
     ResendOtp,
     ResetPassword,
     DeleteUser,
+    ForgotPasswordView,
+    ForgotPasswordConfirmView,
+    ProfileView,
+    ProfileAvatarView,
+    CloudinaryImageUploadView,
 )
+from group.views import search_employees
 from rest_framework.throttling import ScopedRateThrottle
 from django.urls import path 
 
@@ -31,8 +37,14 @@ urlpatterns = [
     path('api/verify-otp/', VerifyOTP.as_view(), name='verify-otp'),
     path('api/resend-otp/', ResendOtp.as_view(), name='resend-otp'),
     path('api/reset-password/', ResetPassword.as_view(), name='reset-password'),
+    path('api/forgot-password/', ForgotPasswordView.as_view(), name='forgot-password'),
+    path('api/forgot-password/confirm/', ForgotPasswordConfirmView.as_view(), name='forgot-password-confirm'),
     path('api/delete-acc/', DeleteUser.as_view(), name='delete-user'),
     path('api/token/', MyTokenObtainPairView.as_view(), name='token_obtain_pair'),
     path('api/token/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
+    path('api/profile/', ProfileView.as_view(), name='user-profile'),
+    path('api/profile/avatar/', ProfileAvatarView.as_view(), name='user-profile-avatar'),
+    path('api/upload-image/', CloudinaryImageUploadView.as_view(), name='cloudinary-upload-image'),
+    path('api/employees/search/', search_employees, name='core-employee-search'),
 ]
 

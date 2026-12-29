@@ -85,3 +85,50 @@ class ResetPasswordSerializer(serializers.Serializer):
 
 class DeleteAccountSerializer(serializers.Serializer):
     password = serializers.CharField()
+
+
+class ForgotPasswordSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+
+
+class ForgotPasswordConfirmSerializer(serializers.Serializer):
+    email = serializers.EmailField()
+    otp = serializers.IntegerField()
+    new_password = serializers.CharField()
+
+
+class UserProfileSerializer(serializers.ModelSerializer):
+    app_user_id = serializers.IntegerField(source='id', read_only=True)
+    user_id = serializers.IntegerField(read_only=True)
+    username = serializers.CharField(source='user.username', read_only=True)
+    email = serializers.EmailField(source='user.email', read_only=True)
+    first_name = serializers.CharField(source='user.first_name', required=False, allow_blank=True, max_length=150)
+    last_name = serializers.CharField(source='user.last_name', required=False, allow_blank=True, max_length=150)
+
+    class Meta:
+        model = AppUser
+        fields = [
+            'app_user_id',
+            'user_id',
+            'username',
+            'email',
+            'first_name',
+            'last_name',
+            'avatar',
+        ]
+
+    def update(self, instance, validated_data):
+        user_data = validated_data.pop('user', {})
+        user_changed = False
+        for attr in ('first_name', 'last_name'):
+            if attr in user_data:
+                setattr(instance.user, attr, user_data[attr])
+                user_changed = True
+        if user_changed:
+            instance.user.save(update_fields=['first_name', 'last_name'])
+
+        if 'avatar' in validated_data:
+            instance.avatar = validated_data['avatar'] or None
+            instance.save(update_fields=['avatar'])
+
+        return instance

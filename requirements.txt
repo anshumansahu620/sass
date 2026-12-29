@@ -1,6 +1,7 @@
 asgiref==3.11.1
 certifi==2026.7.22
 charset-normalizer==3.4.9
+cloudinary==1.49.0
 coreapi==2.3.3
 coreschema==0.0.4
 Django==6.0.6

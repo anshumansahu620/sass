@@ -70,11 +70,54 @@ GroupDetails = GroupDetailsSerializer
 class GroupMemberSerializer(serializers.ModelSerializer):
     username = serializers.CharField(source='user.user.username', read_only=True)
     email = serializers.EmailField(source='user.user.email', read_only=True)
+    user_id = serializers.IntegerField(source='user.user_id', read_only=True)
+    avatar = serializers.URLField(source='user.avatar', read_only=True)
 
     class Meta:
         model = GroupMember
-        fields = ['id', 'group', 'user', 'username', 'email', 'role', 'joined_at']
-        read_only_fields = ['id', 'group', 'user', 'joined_at']
+        fields = ['id', 'group', 'user', 'user_id', 'username', 'email', 'avatar', 'role', 'joined_at']
+        read_only_fields = ['id', 'group', 'user', 'user_id', 'avatar', 'joined_at']
+
+
+class GroupMemberDetailSerializer(serializers.ModelSerializer):
+    username = serializers.CharField(source='user.user.username', read_only=True)
+    email = serializers.EmailField(source='user.user.email', read_only=True)
+    user_id = serializers.IntegerField(source='user.user_id', read_only=True)
+    avatar = serializers.URLField(source='user.avatar', read_only=True)
+    group_name = serializers.CharField(source='group.group_name', read_only=True)
+    organisation = serializers.UUIDField(source='group.organisation_id', read_only=True)
+    organisation_name = serializers.CharField(source='group.organisation.org_name', read_only=True)
+    is_group_admin = serializers.SerializerMethodField()
+    is_org_owner = serializers.SerializerMethodField()
+
+    class Meta:
+        model = GroupMember
+        fields = [
+            'id',
+            'group',
+            'group_name',
+            'organisation',
+            'organisation_name',
+            'user',
+            'user_id',
+            'username',
+            'email',
+            'avatar',
+            'role',
+            'is_group_admin',
+            'is_org_owner',
+            'joined_at',
+        ]
+        read_only_fields = fields
+
+    def get_is_group_admin(self, obj):
+        return (
+            obj.role == GroupMember.Role.ADMIN
+            or obj.group.group_admin_id == obj.user_id
+        )
+
+    def get_is_org_owner(self, obj):
+        return obj.group.organisation.owner_id == obj.user_id
 
 
 # Backward compatibility alias
